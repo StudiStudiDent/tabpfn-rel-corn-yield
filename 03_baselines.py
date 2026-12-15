@@ -134,7 +134,7 @@ def build_flat_features(data_dir="data", year_start=2000, year_test_start=2019):
     # Temporal splits matching task.yaml
     train = df[df["anchor_year"] < 2017]
     val = df[(df["anchor_year"] >= 2017) & (df["anchor_year"] < 2019)]
-    test = df[df["anchor_year"] >= 2019]
+    test = df[df["anchor_year"] == 2019]
 
     feat_cols = ["yield_lag1", "yield_lag2", "yield_lag3", "yield_roll3_mean",
                  "precip_lag1", "temp_lag1", "pdsi_lag1"]

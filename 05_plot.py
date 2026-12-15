@@ -19,6 +19,7 @@ RESULTS_DIR = Path("results")
 
 PALETTE = {
     "tabpfnrel":           "#2B7A78",
+    "tabpfnrel_v2":        "#1A5C5A",
     "flat_tabpfn":         "#6DBCBB",
     "xgboost_manual":      "#E07A5F",
     "persistence":         "#BBBBBB",
@@ -27,7 +28,8 @@ PALETTE = {
 }
 
 LABELS = {
-    "tabpfnrel":           "TabPFN-Rel\n(this work)",
+    "tabpfnrel":           "TabPFN-Rel V1\n(annual PDSI)",
+    "tabpfnrel_v2":        "TabPFN-Rel V2\n(monthly PDSI)",
     "flat_tabpfn":         "Flat TabPFN\n(manual features)",
     "xgboost_manual":      "XGBoost\n(manual features)",
     "persistence":         "Persistence\n(last year)",
@@ -45,6 +47,7 @@ def plot_comparison():
     data = load_json(RESULTS_DIR / "all_baselines.json")
     order = [
         "tabpfnrel",
+        "tabpfnrel_v2",
         "flat_tabpfn",
         "xgboost_manual",
         "persistence",

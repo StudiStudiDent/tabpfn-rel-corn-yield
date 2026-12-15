@@ -1,0 +1,39 @@
+counties:
+  pkey: fips_code
+  path: counties.csv
+  columns:
+    - fips_code
+    - state_name
+    - county_name
+
+crop_yields:
+  time_col: timestamp
+  path: crop_yields.csv
+  fkeys:
+    fips_code: counties
+  columns:
+    - fips_code
+    - timestamp
+    - yield_bu_acre
+
+climate:
+  time_col: timestamp
+  path: climate.csv
+  fkeys:
+    fips_code: counties
+  columns:
+    - fips_code
+    - timestamp
+    - precip_in
+    - temp_avg_f
+    - pdsi_growing_season
+
+pdsi_monthly:
+  time_col: timestamp
+  path: pdsi_monthly.csv
+  fkeys:
+    fips_code: counties
+  columns:
+    - fips_code
+    - timestamp
+    - pdsi

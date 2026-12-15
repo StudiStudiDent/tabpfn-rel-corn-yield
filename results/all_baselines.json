@@ -1,8 +1,9 @@
 {
-  "persistence": 26.711924129628276,
+  "persistence": 21.97285449936372,
   "constant_per_entity": null,
   "constant_global": null,
-  "xgboost_manual": 24.18880098915668,
-  "flat_tabpfn": 23.706255231357304,
-  "tabpfnrel": 19.448734156333707
+  "xgboost_manual": 19.291207024262384,
+  "flat_tabpfn": 18.38147382296261,
+  "tabpfnrel": 19.448734156333707,
+  "tabpfnrel_v2": 19.109440213611474
 }
