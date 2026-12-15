@@ -54,7 +54,7 @@ counties ──< climate       (annual precip, avg temp, PDSI drought index, 200
 
 Both event tables hang off the `counties` dimension independently. DFS aggregates each branch in isolation: temporal aggregations over `crop_yields` rows and over `climate` rows are computed separately, and no direct cross-table feature (e.g., "yield deviation relative to that year's drought index") can be formed. Annual climate averages further discard the within-year signal relevant to crop growth.
 
-### V2 — chain schema with monthly PDSI
+### V2 — extended star schema with monthly PDSI
 
 ```
 counties ──< crop_yields          (annual, 2000–2022)
