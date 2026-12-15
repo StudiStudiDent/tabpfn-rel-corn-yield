@@ -11,8 +11,22 @@ Usage:
 """
 
 import json
+import os
 import warnings
 from pathlib import Path
+
+
+def _load_api_keys():
+    local = Path("api_keys.local")
+    if local.exists():
+        for line in local.read_text().splitlines():
+            line = line.strip()
+            if "=" in line and not line.startswith("#"):
+                k, _, v = line.partition("=")
+                os.environ.setdefault(k.strip(), v.strip())
+
+
+_load_api_keys()
 
 import numpy as np
 import pandas as pd
@@ -36,6 +50,7 @@ def rmse(y_true, y_pred):
 
 def run_relarena_baselines(context, spec):
     """constant-per-entity and constant-global baselines via relarena."""
+    task = spec.task
     results = {}
     for name in ("constant-per-entity", "constant-global"):
         try:
@@ -43,11 +58,11 @@ def run_relarena_baselines(context, spec):
             baseline = context.fit(name, n_trials=0, seed=0)
             test_df = context.task.get_table("test").df
             preds = baseline.predict_test()
-            pred_col = f"{spec.target_col}_pred"
+            pred_col = f"{task.target_col}_pred"
             if pred_col not in preds.columns:
                 pred_col = preds.columns[-1]
-            merged = test_df.merge(preds[[spec.entity_col, pred_col]], on=spec.entity_col, how="inner")
-            score = rmse(merged[spec.target_col], merged[pred_col])
+            merged = test_df.merge(preds[[task.entity_col, pred_col]], on=task.entity_col, how="inner")
+            score = rmse(merged[task.target_col], merged[pred_col])
             print(f"  {name}: RMSE = {score:.2f}")
             results[name] = score
         except Exception as e:

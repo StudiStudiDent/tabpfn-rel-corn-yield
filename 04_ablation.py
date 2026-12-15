@@ -13,9 +13,23 @@ Requires 02_run_tabpfnrel.py to have completed first (for the full-schema result
 """
 
 import json
+import os
 import shutil
 import tempfile
 from pathlib import Path
+
+
+def _load_api_keys():
+    local = Path("api_keys.local")
+    if local.exists():
+        for line in local.read_text().splitlines():
+            line = line.strip()
+            if "=" in line and not line.startswith("#"):
+                k, _, v = line.partition("=")
+                os.environ.setdefault(k.strip(), v.strip())
+
+
+_load_api_keys()
 
 import numpy as np
 import pandas as pd
@@ -68,20 +82,32 @@ def run_ablation(condition_name, db_yaml_override):
 
         spec = PredictiveQuerySpec.from_yaml(str(task_path), data_dir=DATA_DIR)
         context = PredictiveContext(spec)
+        task = spec.task
 
         model = TabPFNRel(model="client")
         model.fit(context, n_trials=0, seed=42, cache_dir=str(cache_dir))
 
-        test_df = context.task.get_table("test").df
-        entities = test_df[spec.entity_col].tolist()
-        query = PredictiveQuery(entities=entities, at_timestamp=spec.test_timestamp)
+        # Ground truth: yields in the forward window after test_timestamp
+        yields_df = pd.read_csv(Path(DATA_DIR) / "crop_yields.csv", parse_dates=["timestamp"])
+        test_anchor = pd.Timestamp(task.test_timestamp)
+        td_days = int(str(task.timedelta).split()[0])
+        td = pd.Timedelta(days=td_days)
+        gt = (
+            yields_df[
+                (yields_df["timestamp"] > test_anchor)
+                & (yields_df["timestamp"] <= test_anchor + td)
+            ]
+            .rename(columns={"yield_bu_acre": task.target_col})
+            [["fips_code", task.target_col]]
+            .copy()
+        )
+        entities = gt["fips_code"].tolist()
+        query = PredictiveQuery(entities=entities, at_timestamp=task.test_timestamp)
         preds = model.predict(query, cache_dir=str(cache_dir))
 
-        pred_col = f"{spec.target_col}_pred"
-        merged = test_df[[spec.entity_col, spec.target_col]].merge(
-            preds[[spec.entity_col, pred_col]], on=spec.entity_col, how="inner"
-        )
-        score = rmse(merged[spec.target_col], merged[pred_col])
+        pred_col = f"{task.target_col}_pred"
+        merged = preds[["fips_code", pred_col]].merge(gt, on="fips_code", how="inner")
+        score = rmse(merged[task.target_col], merged[pred_col])
     return score
 
 
@@ -114,15 +140,19 @@ def main():
     print(f"No climate table:   RMSE = {rmse_no_climate:.2f}")
 
     print("Running no-history condition...")
-    rmse_no_history = run_ablation("no_history", db_no_history)
-    print(f"No crop history:    RMSE = {rmse_no_history:.2f}")
+    try:
+        rmse_no_history = run_ablation("no_history", db_no_history)
+        print(f"No crop history:    RMSE = {rmse_no_history:.2f}")
+    except Exception as e:
+        print(f"No crop history:    FAILED (no features available — {type(e).__name__}: {e})")
+        rmse_no_history = None
 
     ablation = {
         "full_schema": rmse_full,
         "no_climate": rmse_no_climate,
         "no_history": rmse_no_history,
-        "climate_contribution_rmse": rmse_no_climate - rmse_full,
-        "history_contribution_rmse": rmse_no_history - rmse_no_climate,
+        "climate_contribution_rmse": round(rmse_no_climate - rmse_full, 3),
+        "history_contribution_rmse": round((rmse_no_history - rmse_no_climate) if rmse_no_history is not None else None, 3) if rmse_no_history is not None else None,
     }
 
     with open(RESULTS_DIR / "ablation.json", "w") as f:
@@ -131,7 +161,10 @@ def main():
     print("\n=== Ablation Summary ===")
     print(f"  Full schema:      {rmse_full:.2f} bu/acre")
     print(f"  Remove climate:   {rmse_no_climate:.2f} bu/acre  (+{rmse_no_climate - rmse_full:.2f})")
-    print(f"  Remove history:   {rmse_no_history:.2f} bu/acre  (+{rmse_no_history - rmse_full:.2f})")
+    if rmse_no_history is not None:
+        print(f"  Remove history:   {rmse_no_history:.2f} bu/acre  (+{rmse_no_history - rmse_full:.2f})")
+    else:
+        print(f"  Remove history:   N/A — no features available (entity table only)")
 
 
 if __name__ == "__main__":

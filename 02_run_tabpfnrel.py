@@ -27,6 +27,19 @@ from tabpfn_rel import (
     TabPFNRel,
 )
 
+
+def _load_api_keys():
+    local = Path("api_keys.local")
+    if local.exists():
+        for line in local.read_text().splitlines():
+            line = line.strip()
+            if "=" in line and not line.startswith("#"):
+                k, _, v = line.partition("=")
+                os.environ.setdefault(k.strip(), v.strip())
+
+
+_load_api_keys()
+
 RESULTS_DIR = Path("results")
 RESULTS_DIR.mkdir(exist_ok=True)
 CACHE_DIR = Path("cache")
@@ -63,25 +76,38 @@ def main():
     model.fit(context, n_trials=0, seed=42, cache_dir=str(CACHE_DIR))
 
     print("Predicting on test cohort...")
-    test_df = context.task.get_table("test").df
-    entities = test_df[spec.entity_col].tolist()
+    task = spec.task
+
+    # Ground truth: yields in the forward window after test_timestamp
+    yields_df = pd.read_csv(Path(DATA_DIR) / "crop_yields.csv", parse_dates=["timestamp"])
+    test_anchor = pd.Timestamp(task.test_timestamp)
+    td_days = int(str(task.timedelta).split()[0])
+    td = pd.Timedelta(days=td_days)
+    gt = (
+        yields_df[
+            (yields_df["timestamp"] > test_anchor)
+            & (yields_df["timestamp"] <= test_anchor + td)
+        ]
+        .rename(columns={"yield_bu_acre": task.target_col})
+        [["fips_code", task.target_col]]
+        .copy()
+    )
+
+    # Use actual FIPS codes as entity IDs (original primary keys from counties.csv)
+    entities = gt["fips_code"].tolist()
 
     query = PredictiveQuery(
         entities=entities,
-        at_timestamp=spec.test_timestamp,
+        at_timestamp=task.test_timestamp,
     )
     preds = model.predict(query, cache_dir=str(CACHE_DIR))
 
-    target = spec.target_col
-    pred_col = f"{target}_pred"
+    pred_col = f"{task.target_col}_pred"
 
     # Merge predictions with ground truth
-    merged = test_df[[spec.entity_col, target]].merge(
-        preds[[spec.entity_col, pred_col]],
-        on=spec.entity_col, how="inner"
-    )
+    merged = preds[["fips_code", pred_col]].merge(gt, on="fips_code", how="inner")
 
-    score = rmse(merged[target], merged[pred_col])
+    score = rmse(merged[task.target_col], merged[pred_col])
     print(f"\nTabPFN-Rel RMSE: {score:.2f} bu/acre  (n={len(merged):,})")
 
     # Save results
@@ -89,7 +115,7 @@ def main():
         "model": "TabPFN-Rel",
         "rmse": score,
         "n_test": len(merged),
-        "target": target,
+        "target": task.target_col,
     }
     with open(RESULTS_DIR / "tabpfnrel_result.json", "w") as f:
         json.dump(result, f, indent=2)

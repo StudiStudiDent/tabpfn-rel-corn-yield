@@ -22,15 +22,16 @@ val_timestamp: '2017-01-01'
 test_timestamp: '2019-01-01'
 
 query: |
-  SELECT timestamp, counties.fips_code,
-    cy_next.yield_bu_acre AS yield_next_year
+  SELECT timestamp_df.timestamp, counties.fips_code,
+    AVG(cy_next.yield_bu_acre) AS yield_next_year
   FROM timestamp_df, counties
   JOIN crop_yields AS cy_next
     ON cy_next.fips_code = counties.fips_code
-    AND cy_next.timestamp > timestamp
-    AND cy_next.timestamp <= timestamp + INTERVAL '{timedelta}'
+    AND cy_next.timestamp > timestamp_df.timestamp
+    AND cy_next.timestamp <= timestamp_df.timestamp + INTERVAL '{timedelta}'
   WHERE EXISTS (
     SELECT 1 FROM crop_yields cy_hist
     WHERE cy_hist.fips_code = counties.fips_code
-      AND cy_hist.timestamp <= timestamp
+      AND cy_hist.timestamp <= timestamp_df.timestamp
   )
+  GROUP BY timestamp_df.timestamp, counties.fips_code

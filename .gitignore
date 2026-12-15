@@ -2,8 +2,6 @@
 __pycache__/
 *.pyc
 cache/
-results/*.json
-results/*.csv
-results/*.png
 api_keys.local
 *.local
+ideas_research.md

@@ -1,0 +1,6 @@
+{
+  "model": "TabPFN-Rel",
+  "rmse": 19.448734156333707,
+  "n_test": 1668,
+  "target": "yield_next_year"
+}
