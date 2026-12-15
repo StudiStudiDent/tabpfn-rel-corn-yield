@@ -1,0 +1,36 @@
+# Crop Failure Early Warning — US Counties (Corn Yield Prediction)
+# Track: Apply it
+#
+# Task: Given a county's history of yields + climate through year Y,
+#       predict corn yield (bu/acre) for year Y+1.
+#
+# Temporal anchor: timestamp = "YYYY-01-01"
+# - Features frozen at anchor time (timestamp <= t)
+# - Target: yield from (t, t + 366 days] = following year's Jan 1
+
+database: database.yaml
+
+entity_table: counties
+entity_col: fips_code
+time_col: timestamp
+target_col: yield_next_year
+task_type: regression
+
+timedelta: 366 days
+num_eval_timestamps: 1
+val_timestamp: '2017-01-01'
+test_timestamp: '2019-01-01'
+
+query: |
+  SELECT timestamp, counties.fips_code,
+    cy_next.yield_bu_acre AS yield_next_year
+  FROM timestamp_df, counties
+  JOIN crop_yields AS cy_next
+    ON cy_next.fips_code = counties.fips_code
+    AND cy_next.timestamp > timestamp
+    AND cy_next.timestamp <= timestamp + INTERVAL '{timedelta}'
+  WHERE EXISTS (
+    SELECT 1 FROM crop_yields cy_hist
+    WHERE cy_hist.fips_code = counties.fips_code
+      AND cy_hist.timestamp <= timestamp
+  )

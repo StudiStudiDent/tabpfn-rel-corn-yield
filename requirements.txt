@@ -1,0 +1,9 @@
+tabpfn-rel[api]>=0.0.6
+relarena>=0.1.4
+xgboost>=2.0
+scikit-learn>=1.3
+pandas>=2.0
+numpy>=1.26
+requests>=2.31
+matplotlib>=3.7
+seaborn>=0.13
